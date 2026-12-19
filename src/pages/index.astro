@@ -1,0 +1,109 @@
+---
+/** Главная — книжная полка. Данные генерирует scripts/sync.ts. */
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import books from '../generated/books.json';
+import site from '../generated/site.json';
+import { formatModified } from '../lib/dates';
+
+type ShelfBook = {
+	book: string;
+	title: string;
+	author: string;
+	status: string;
+	chapters: number;
+	modified: string | null;
+	firstLink: string | null;
+	cover: string | null;
+};
+
+const shelf = (books as ShelfBook[]).filter((b) => b.firstLink);
+
+const plural = (n: number, forms: [string, string, string]) => {
+	const m10 = n % 10;
+	const m100 = n % 100;
+	if (m10 === 1 && m100 !== 11) return forms[0];
+	if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return forms[1];
+	return forms[2];
+};
+---
+
+<StarlightPage frontmatter={{ title: site.siteTitle, pagefind: false }}>
+	{shelf.length === 0 && <p>Пока здесь пусто.</p>}
+	<ul class="shelf not-content">
+		{
+			shelf.map((b) => (
+				<li>
+					<a class="book" href={b.firstLink!}>
+						{b.cover && <img class="cover" src={b.cover} alt="" loading="lazy" width="300" height="450" />}
+						<span class="info">
+							<span class="title">{b.title}</span>
+							{b.author && <span class="author">{b.author}</span>}
+							<span class="meta">
+								{b.status && <span class="status">{b.status}</span>}
+								<span>
+									{b.chapters} {plural(b.chapters, ['глава', 'главы', 'глав'])}
+								</span>
+								{b.modified && <span>изменено {formatModified(b.modified)}</span>}
+							</span>
+						</span>
+					</a>
+				</li>
+			))
+		}
+	</ul>
+</StarlightPage>
+
+<style>
+	.shelf {
+		list-style: none;
+		padding: 0;
+		margin: 1rem 0 0;
+		display: grid;
+		gap: 1rem;
+	}
+	.book {
+		display: flex;
+		gap: 1rem;
+		align-items: flex-start;
+		padding: 1rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		color: inherit;
+		text-decoration: none;
+	}
+	.book:hover {
+		border-color: var(--sl-color-accent);
+	}
+	.cover {
+		flex: none;
+		width: 6rem;
+		height: auto;
+		aspect-ratio: 2 / 3;
+		object-fit: cover;
+		border-radius: 0.25rem;
+	}
+	.info {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		min-width: 0;
+	}
+	.title {
+		font-size: var(--sl-text-h3);
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+	.author {
+		color: var(--sl-color-gray-2);
+	}
+	.meta {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.75rem;
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-3);
+	}
+	.status {
+		color: var(--sl-color-accent-high);
+	}
+</style>

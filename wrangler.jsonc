@@ -1,0 +1,14 @@
+{
+	// Только статика из ./dist, без кода воркера.
+	// Имя = часть адреса: https://<name>.<ваш-поддомен>.workers.dev
+	// Если поменять имя, поменяется и адрес — старые ссылки у друзей перестанут работать.
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "reading-room",
+	"compatibility_date": "2026-12-19",
+	"assets": {
+		"directory": "./dist",
+		"not_found_handling": "404-page"
+	},
+	"workers_dev": true,
+	"preview_urls": false
+}

@@ -1,0 +1,35 @@
+# Зависимости
+node_modules/
+
+# Сборка и кэши Astro / Wrangler
+dist/
+.astro/
+.wrangler/
+
+# Генерирует scripts/sync.ts из хранилища: тексты книг и меню — не коммитить
+src/content/docs/
+src/generated/
+public/covers/
+
+# Личный конфиг: пути к хранилищам на этой машине.
+# В репозитории — shelf.config.example.json
+shelf.config.json
+shelf.config.*.json
+!shelf.config.example.json
+
+# Секреты (Cloudflare-токены и т. п., если появятся)
+.env
+.env.*
+.dev.vars*
+
+# Логи
+*.log
+npm-debug.log*
+
+# Система и редакторы
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp

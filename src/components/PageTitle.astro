@@ -1,0 +1,61 @@
+---
+/**
+ * Заголовок главы: [Часть + эпиграф, если глава открывает часть] → заголовок → «изменено …».
+ * Переопределяет стандартный PageTitle Starlight (id="_top" нужен Starlight для ссылки «наверх»).
+ */
+import { formatModified } from '../lib/dates';
+
+const { data } = Astro.locals.starlightRoute.entry;
+const modified = formatModified(data.modified);
+---
+
+{
+	data.partStart && data.part && (
+		<header class="part-opening">
+			<p class="part-title">{data.part}</p>
+			{data.epigraph && <div class="epigraph" set:html={data.epigraph} />}
+		</header>
+	)
+}
+<h1 id="_top">{data.title}</h1>
+{modified && <p class="modified">изменено <time datetime={data.modified}>{modified}</time></p>}
+
+<style>
+	@layer starlight.core {
+		h1 {
+			margin-top: 1rem;
+			font-size: var(--sl-text-h1);
+			line-height: var(--sl-line-height-headings);
+			font-weight: 600;
+			color: var(--sl-color-white);
+		}
+	}
+	.part-opening {
+		margin-top: 1.5rem;
+		margin-bottom: 2.5rem;
+	}
+	.part-title {
+		margin: 0;
+		font-size: var(--sl-text-h3);
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--sl-color-gray-2);
+	}
+	.epigraph {
+		margin-top: 1.25rem;
+		margin-inline-start: auto;
+		max-width: 32rem;
+		color: var(--sl-color-gray-2);
+		font-size: var(--sl-text-sm);
+	}
+	.epigraph :global(blockquote) {
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	.modified {
+		margin-top: 0.25rem;
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-3);
+	}
+</style>

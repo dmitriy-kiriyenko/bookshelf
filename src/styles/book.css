@@ -1,0 +1,152 @@
+/*
+ * Книжная типографика поверх Starlight.
+ * Стили без @layer — они главнее слоёв Starlight и Expressive Code.
+ */
+@import '@fontsource/literata/400.css';
+@import '@fontsource/literata/400-italic.css';
+@import '@fontsource/literata/600.css';
+@import '@fontsource/literata/700.css';
+@import '@fontsource/literata/700-italic.css';
+@import '@fontsource/jetbrains-mono/400.css';
+
+:root {
+	--sl-font: 'Literata', 'PT Serif', Georgia, serif;
+	--sl-font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+	/* Размер основного текста и ширина колонки ≈ 65 знаков */
+	--book-text: 1.125rem;
+	--sl-content-width: 38rem;
+	--book-code: calc(var(--book-text) * 0.85);
+	--book-code-pad: 1rem;
+	/* Выравнивание абзацев прозы: justify (по ширине) или start (по левому краю).
+	 * На логи, заголовки, эпиграф и подписи не влияет. */
+	--book-align: justify;
+}
+
+@media (max-width: 40rem) {
+	:root {
+		/* Чтобы на телефоне выравнивать по левому краю, раскомментировать: */
+		/* --book-align: start; */
+		--book-text: 1rem;
+		--book-code: calc(var(--book-text) * 0.8);
+		--book-code-pad: 0.75rem;
+	}
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+/* ─── Текст главы ─────────────────────────────────────────────────────────── */
+
+.sl-markdown-content {
+	font-size: var(--book-text);
+	line-height: 1.6;
+	hyphens: auto;
+	-webkit-hyphens: auto;
+	text-wrap: pretty;
+	overflow-wrap: break-word;
+}
+
+/* Абзацы прозы (и внутри цитат). Логи — это pre, их не задевает. */
+.sl-markdown-content > :is(p, ul, ol, blockquote) {
+	text-align: var(--book-align);
+	/* Последняя строка абзаца — всегда по левому краю */
+	text-align-last: start;
+}
+
+.sl-markdown-content :is(p, li, blockquote) + :is(p, li, blockquote) {
+	margin-top: 0.8em;
+}
+
+.sl-markdown-content em {
+	font-style: italic;
+}
+
+/* Разрыв сцены: ⁂ по центру, без линии */
+.sl-markdown-content hr {
+	border: 0;
+	height: auto;
+	margin-block: 2em;
+	text-align: center;
+	line-height: 1;
+	color: var(--sl-color-gray-3);
+	overflow: visible;
+}
+.sl-markdown-content hr::after {
+	content: '⁂';
+	font-size: 1.25em;
+}
+
+/* Заголовок главы — тем же шрифтом, без «документационного» веса */
+h1#_top {
+	font-weight: 600;
+	text-wrap: balance;
+	hyphens: manual;
+}
+
+/* ─── Логи (блоки кода без языка) ─────────────────────────────────────────── */
+
+.sl-markdown-content .expressive-code {
+	margin-block: 1.5em;
+	hyphens: manual;
+	-webkit-hyphens: manual;
+	text-wrap: wrap;
+}
+
+/* Размер, отступы и рамка задаются в astro.config.mjs → expressiveCode.styleOverrides. */
+
+/*
+ * Ширина лога: одна для всех логов — --book-log-chars знаков, но не больше
+ * основной панели. Лог выходит на поля колонки текста: на широком экране
+ * колонки с `→` видны без переносов, на узком строки переносятся с висячим
+ * отступом. Строки длиннее --book-log-chars переносятся всегда.
+ */
+:root {
+	--book-log-chars: 86ch;
+}
+.content-panel {
+	container-type: inline-size;
+}
+.sl-markdown-content .expressive-code pre {
+	font-family: var(--__sl-font-mono);
+	font-size: var(--book-code);
+	--book-log-width: min(calc(var(--book-log-chars) + 2 * var(--book-code-pad)), 100cqi);
+	width: max(100%, var(--book-log-width));
+	/* Колонка прижата влево — лог растёт вправо */
+	margin-inline-end: calc(100% - max(100%, var(--book-log-width)));
+}
+@media (min-width: 72rem) {
+	/* Колонка по центру панели — лог расширяется симметрично */
+	.sl-markdown-content .expressive-code pre {
+		margin-inline: calc((100% - max(100%, var(--book-log-width))) / 2);
+	}
+}
+
+/* Колонка кода не должна распирать строку по ширине самого длинного слова/отступа. */
+.sl-markdown-content .expressive-code .ec-line {
+	grid-template-columns: auto minmax(0, 1fr);
+}
+.sl-markdown-content .expressive-code pre.wrap .ec-line .code {
+	min-width: 0;
+	/* Висячий отступ переносов ограничен, иначе глубоко вложенные строки логов
+	 * (отступ в 30 пробелов) на телефоне не помещаются. */
+	--book-indent: min(var(--ecIndent, 0ch), var(--book-indent-max));
+	padding-inline-start: calc(var(--book-indent) + var(--book-code-pad));
+	text-indent: calc(var(--book-indent) * -1);
+}
+.sl-markdown-content .expressive-code pre.wrap .ec-line .code span.indent {
+	/* Ведущие пробелы первой строки сохраняются, но могут перенестись, если их больше ширины экрана */
+	white-space: pre-wrap;
+}
+
+:root {
+	--book-indent-max: 40ch;
+}
+@media (max-width: 40rem) {
+	:root {
+		--book-indent-max: 12ch;
+	}
+}
+
+/* Никакого overflow: hidden — если перенос вдруг не сработает, лучше скролл, чем пропавший текст. */
