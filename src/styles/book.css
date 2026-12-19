@@ -19,7 +19,7 @@
 	--book-code-pad: 1rem;
 	/* Выравнивание абзацев прозы: justify (по ширине) или start (по левому краю).
 	 * На логи, заголовки, эпиграф и подписи не влияет. */
-	--book-align: justify;
+	--book-align: start;
 }
 
 @media (max-width: 40rem) {
