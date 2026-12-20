@@ -119,6 +119,14 @@ const rel = (file: string, vault: string) => nfc(path.relative(vault, file));
 const str = (v: unknown): string => (v === null || v === undefined ? '' : String(v).trim());
 const expandHome = (p: string) => (p.startsWith('~/') ? path.join(os.homedir(), p.slice(2)) : p);
 
+/** Флажок из свойств: true / false (в т. ч. пусто или нет свойства) / null — непонятное значение. */
+function flag(v: unknown): boolean | null {
+	const s = str(v).toLowerCase();
+	if (v === true || s === 'true') return true;
+	if (v === false || s === '' || s === 'false') return false;
+	return null;
+}
+
 function loadConfig(): ShelfConfig {
 	// SHELF_CONFIG — путь к альтернативному конфигу (для проверок на тестовом хранилище).
 	const file = path.resolve(ROOT, process.env.SHELF_CONFIG ?? 'shelf.config.json');
@@ -466,7 +474,16 @@ function readBook(manifest: string, vault: string): Book | null {
 		// `#` учитывается даже в черновике: он открывает часть.
 		if (parsed.h1) part = { title: parsed.h1, epigraph: parsed.epigraph, shown: false };
 
-		if (fm.draft === true || str(fm.draft).toLowerCase() === 'true') {
+		// Белый список: публикуется только глава с `publish: true` (чекбокс в Obsidian).
+		// Без него глава — черновик. Других флагов нет.
+		const publish = flag(fm.publish);
+		if (publish === null) warn(`${fwhere}: непонятное значение publish: "${str(fm.publish)}" — глава не публикуется (нужно true)`);
+		// `draft` — остаток старого соглашения. Не учитывается, но если стоит `draft: true`,
+		// глава на всякий случай не публикуется: противоречивые отметки решаются в пользу черновика.
+		if ('draft' in fm) {
+			warn(`${fwhere}: свойство draft устарело — удалите его; публикацией управляет только publish`);
+		}
+		if (publish !== true || flag(fm.draft) === true) {
 			result.drafts.push(file.name);
 			continue;
 		}
@@ -541,6 +558,9 @@ function main(): void {
 		}
 	}
 	books.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'ru'));
+	if (books.length && books.every((b) => b.chapters.length === 0)) {
+		err('Ни одной главы с publish: true — сборка остановлена, чтобы не выложить пустой сайт');
+	}
 	if (errors.length) return finish(books);
 
 	const index = new Map<string, LinkTarget[]>();
@@ -631,7 +651,7 @@ function finish(books: Book[]): void {
 			const indent = ch.part ? '     ' : '   ';
 			out.push(`${indent}${chapterUrl(b.book, ch.slug).padEnd(18)} ← ${ch.fileName.padEnd(22)} «${ch.title}»  ${ch.modified}`);
 		}
-		if (b.drafts.length) out.push(`   черновики пропущены: ${b.drafts.join(', ')}`);
+		if (b.drafts.length) out.push(`   черновики (нет publish: true): ${b.drafts.join(', ')}`);
 		if (b.cover) out.push(`   обложка: ${rel(b.cover, b.vault)}`);
 		out.push('');
 	}
