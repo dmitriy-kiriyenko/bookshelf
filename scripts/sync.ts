@@ -314,6 +314,83 @@ function resolveLinks(text: string, book: string, where: string, index: Map<stri
 		.join('\n');
 }
 
+/** Индекс `]`, закрывающей `[` в позиции open (с учётом вложенных скобок и `\`), или -1. */
+function closingBracket(s: string, open: number): number {
+	let depth = 0;
+	for (let i = open; i < s.length; i++) {
+		if (s[i] === '\\') i++;
+		else if (s[i] === '[') depth++;
+		else if (s[i] === ']' && --depth === 0) return i;
+	}
+	return -1;
+}
+
+/** Курсив `*…*` / `_…_` в самом конце строки — триггер сноски. */
+const TRAILING_EM_RE = [/(^|[^*\\])\*([^*\s](?:[^*]*[^*\s])?)\*$/, /(^|[^\p{L}\p{N}_\\])_([^_\s](?:[^_]*[^_\s])?)_$/u];
+
+/**
+ * Инлайновые сноски `^[текст]` → всплывающие пояснения (стили — book.css, «Инлайновые сноски»).
+ * Курсив прямо перед сноской становится триггером, иначе после слова ставится значок °.
+ * Markdown внутри (курсив в пояснении) остаётся markdown — его разберёт Astro.
+ * Только в прозе: блоки кода и `код` не трогаем, `\^[` — буквальный текст.
+ */
+function renderGlosses(text: string, where: string): string {
+	return tagLines(text)
+		.map((line) => (line.code || !line.text.includes('^[') ? line.text : glossLine(line.text, where)))
+		.join('\n');
+}
+
+function glossLine(line: string, where: string): string {
+	let out = '';
+	let i = 0;
+	while (i < line.length) {
+		const ch = line[i];
+		if (ch === '\\') {
+			out += line.slice(i, i + 2);
+			i += 2;
+		} else if (ch === '`') {
+			// Код в строке: ищем закрывающую серию обратных кавычек той же длины.
+			const run = /^`+/.exec(line.slice(i))![0];
+			const close = new RegExp(`(?<!\`)${run}(?!\`)`, 'g');
+			close.lastIndex = i + run.length;
+			const m = close.exec(line);
+			const end = m ? m.index + run.length : i + run.length;
+			out += line.slice(i, end);
+			i = end;
+		} else if (ch === '^' && line[i + 1] === '[') {
+			const end = closingBracket(line, i + 1);
+			const snippet = line.slice(i, i + 30);
+			if (end === -1) {
+				warn(`${where}: незакрытая сноска «${snippet}…» — оставлена как есть (перенос строки внутри сноски нельзя)`);
+				out += line.slice(i);
+				break;
+			}
+			const note = line.slice(i + 2, end).trim();
+			i = end + 1;
+			if (!note) {
+				warn(`${where}: пустая сноска ^[] удалена`);
+				continue;
+			}
+			if (note.includes('^[')) warn(`${where}: сноска внутри сноски «${snippet}…»`);
+			if (note.includes('[[')) warn(`${where}: [[ссылка]] внутри сноски «${snippet}…»`);
+
+			let trigger = '<span class="gloss-mark" aria-hidden="true">°</span>';
+			for (const re of TRAILING_EM_RE) {
+				const em = re.exec(out);
+				if (!em) continue;
+				out = out.slice(0, em.index + em[1].length);
+				trigger = `<em>${em[2]}</em>`;
+				break;
+			}
+			out += `<span class="gloss" tabindex="0">${trigger}<span class="gloss-note" role="note">${note}</span></span>`;
+		} else {
+			out += ch;
+			i++;
+		}
+	}
+	return out;
+}
+
 
 // ─── Чтение книги ───────────────────────────────────────────────────────────
 
@@ -487,12 +564,12 @@ function main(): void {
 
 		b.chapters.forEach((ch, i) => {
 			const where = rel(ch.file, b.vault);
-			const body = resolveLinks(ch.body, b.book, where, index);
+			const body = resolveLinks(renderGlosses(ch.body, where), b.book, where, index);
 			const fm: Record<string, unknown> = { title: ch.title, book: b.book, bookTitle: b.title, modified: ch.modified };
 			if (ch.part) fm.part = ch.part.title;
 			if (ch.partStart) fm.partStart = true;
 			if (ch.partStart && ch.part?.epigraph) {
-				const md = resolveLinks(ch.part.epigraph, b.book, where, index);
+				const md = resolveLinks(renderGlosses(ch.part.epigraph, where), b.book, where, index);
 				fm.epigraph = String(marked.parse(md, { async: false })).trim();
 			}
 			if (i === 0) fm.prev = false;
